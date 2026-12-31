@@ -27,8 +27,6 @@ jobs:
           if [ -n "$SM" ]; then
             yes | "$SM" --sdk_root="$SDK" --licenses > /dev/null || true
             "$SM" --sdk_root="$SDK" "platforms;android-35" "build-tools;35.0.0"
-          else
-            echo "WARNING: sdkmanager not found, using preinstalled SDK"
           fi
 
       - name: Setup Gradle
@@ -48,13 +46,15 @@ jobs:
           PROJ=$(find extracted -name "settings.gradle.kts" -exec dirname {} \; | head -n 1)
           echo "sdk.dir=$ANDROID_HOME" > "$PROJ/local.properties"
           sed -i 's/package="[^"]*"//g' "$PROJ/app/src/main/AndroidManifest.xml"
+          MAIN_KT=$(find "$PROJ" -name "MainActivity.kt" | head -n 1)
+          sed -i 's|"\([^"]*\)" //.*,$|"\1",|g' "$MAIN_KT"
           grep -q "jvmTarget" "$PROJ/app/build.gradle.kts" || sed -i '/buildTypes {/i\    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }\n    kotlinOptions { jvmTarget = "17" }' "$PROJ/app/build.gradle.kts"
           echo "PROJ=$PROJ" >> "$GITHUB_ENV"
 
       - name: Build Debug APK
         run: |
           cd "$PROJ"
-          gradle assembleDebug --no-daemon --stacktrace
+          gradle assembleDebug --no-daemon
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
